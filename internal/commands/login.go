@@ -171,6 +171,7 @@ func HandleNewLogin(state string, name string, grad int) error {
 
 	// first, process through the bot's cache for each guild
 	for guild := range client.Caches.Guilds() {
+		slog.Info("handling a new login for guild", slog.String("guild_name", guild.Name), slog.String("guild_id", guild.ID.String()), slog.String("for", userid))
 		// find and add the verify role
 		role_id, _, err := db.GetGuildAuthData(db.GetDB(), guild.ID.String())
 

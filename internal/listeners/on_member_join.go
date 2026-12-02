@@ -56,4 +56,23 @@ func OnMemberJoin(event *events.GuildMemberJoin) {
 	}
 
 	slog.Info("successfully automatically verified a user", slog.String("user", event.Member.User.ID.String()), slog.String("guild", event.GuildID.String()))
+
+	commands.SendLog(commands.Normal, &event.GuildID, "User Verified", "<@"+userID.ID.String()+"> was successfully verified **because they had verified in the past**")
+
+
+	// TODO: fix by just storing the ionid and grad year
+	/* find and add the "year of" role. maybe fix the O(n^2) complexity? probably impossible
+	for role := range event.Client().Caches.Roles(event.GuildID) {
+		if strings.EqualFold(strconv.Itoa(grad), role.Name) || strings.EqualFold(strconv.Itoa(grad), "Class of "+role.Name) {
+			err = AddRole(userid, role.ID.String(), guild.ID.String())
+			break
+		}
+	}
+
+	if err != nil {
+		slog.Error("err while trying to add year of role", slog.String("err", err.Error()))
+		continue
+	}
+
+	SendLog(Normal, &guild.ID, "Added Year Role", "<@"+userid+"> successfully had their year role added. Check above for their ion details")*/
 }

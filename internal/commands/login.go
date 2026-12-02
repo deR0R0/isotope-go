@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/deR0R0/isotope-go/internal/db"
@@ -170,6 +171,7 @@ func HandleNewLogin(state string, name string, grad int) error {
 
 	// first, process through the bot's cache for each guild
 	for guild := range client.Caches.Guilds() {
+		// find and add the verify role
 		role_id, _, err := db.GetGuildAuthData(db.GetDB(), guild.ID.String())
 
 		if err != nil {
@@ -191,6 +193,21 @@ func HandleNewLogin(state string, name string, grad int) error {
 		SendLog(Normal, &guild.ID, "User Verified", "<@"+userid+"> verified through Ion as `"+name+strconv.Itoa(grad)+"`")
 
 		serversVerified++
+
+		// find and add the "year of" role. maybe fix the O(n^2) complexity? probably impossible
+		for role := range client.Caches.Roles(guild.ID) {
+			if strings.EqualFold(strconv.Itoa(grad), role.Name) || strings.EqualFold(strconv.Itoa(grad), "Class of "+role.Name) {
+				err = AddRole(userid, role.ID.String(), guild.ID.String())
+				break
+			}
+		}
+
+		if err != nil {
+			slog.Error("err while trying to add year of role", slog.String("err", err.Error()))
+			continue
+		}
+
+		SendLog(Normal, &guild.ID, "Added Year Role", "<@"+userid+"> successfully had their year role added. Check above for their ion details")
 	}
 
 	slog.Info("successfully verified user amount of guilds verified: ", slog.String("user", userid), slog.Int("guilds", serversVerified))

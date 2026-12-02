@@ -59,7 +59,7 @@ func main() {
 			gateway.WithIntents(gateway.IntentGuilds, gateway.IntentGuildMembers, gateway.IntentDirectMessages, gateway.IntentGuildMessages, gateway.IntentMessageContent),
 		),
 		bot.WithCacheConfigOpts(
-			cache.WithCaches(cache.FlagGuilds),
+			cache.WithCaches(cache.FlagGuilds, cache.FlagRoles, cache.FlagMembers),
 		),
 		bot.WithEventListenerFunc(
 			listeners.OnReady,

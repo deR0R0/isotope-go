@@ -195,6 +195,10 @@ func SetTokenData(db *sql.DB, userid string, at string, tt string, rt string, e 
 
 func ClearTokenData(db *sql.DB, userid string) error {
 	_, err := db.Exec("UPDATE users SET access_token = ?, token_type = ?, refresh_token = ?, expiry = ? WHERE id = ?", nil, nil, nil, nil, userid)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec("UPDATE users SET firstTimeVerifying = ? WHERE id = ?", true, userid)
 
 	return err
 }

@@ -197,7 +197,7 @@ func HandleNewLogin(state string, name string, grad int) error {
 
 		// find and add the "year of" role. maybe fix the O(n^2) complexity? probably impossible
 		for role := range client.Caches.Roles(guild.ID) {
-			if strings.EqualFold(strconv.Itoa(grad), role.Name) || strings.EqualFold(strconv.Itoa(grad), "Class of "+role.Name) {
+			if strings.EqualFold(strconv.Itoa(grad), role.Name) || strings.EqualFold("Class of "+strconv.Itoa(grad), role.Name) {
 				err = AddRole(userid, role.ID.String(), guild.ID.String())
 				break
 			}

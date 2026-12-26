@@ -64,26 +64,34 @@ func query[T DBTypes](db *sql.DB, query string) (*T, error) {
 	return &dbResult.V, nil
 }
 
-func Update[V any](db *sql.DB, table string, values map[string]V) error {
+func Update[V any](db *sql.DB, table string, values map[string]V, constraints map[string]string) error {
 	if len(values) == 0 {
 		return nil
 	}
-
-	var setColumns []string
-	var columnValues []any
-
-	for key, value := range values {
-		setColumns = append(setColumns, fmt.Sprintf("%s = ?", key))
-		columnValues = append(columnValues, value)
+	if len(constraints) == 0 {
+		return fmt.Errorf("refusing to update %s without constraints", table)
 	}
 
-	dbQuery := fmt.Sprintf(
-		"UPDATE %s SET %s",
+	var setColumns, whereColumns []string
+	var args []any
+
+	// SET values go first, matching the order of the ? marks
+	for key, value := range values {
+		setColumns = append(setColumns, fmt.Sprintf("%s = ?", key))
+		args = append(args, value)
+	}
+	for key, value := range constraints {
+		whereColumns = append(whereColumns, fmt.Sprintf("%s = ?", key))
+		args = append(args, value)
+	}
+
+	query := fmt.Sprintf("UPDATE %s SET %s WHERE %s",
 		table,
 		strings.Join(setColumns, ", "),
+		strings.Join(whereColumns, " AND "),
 	)
 
-	_, err := db.Exec(dbQuery, columnValues...)
+	_, err := db.Exec(query, args...)
 	return err
 }
 

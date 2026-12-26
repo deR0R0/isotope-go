@@ -67,6 +67,32 @@ func handleGuildSettingsCommand(data discord.SlashCommandInteractionData, event 
 	return sendGuildSettingsMessage(event.Client().Rest, event.ApplicationID(), event.Token(), &guild.Guild, &event.Member().User)
 }
 
+func handleGuildSettingsButton(data discord.ButtonInteractionData, event *handler.ComponentEvent) error {
+	// new private reply, rather than editing the settings message
+	event.DeferCreateMessage(true)
+
+	reply := func(content string) error {
+		_, err := event.UpdateInteractionResponse(discord.NewMessageUpdate().WithContent(content))
+		return err
+	}
+
+	guild, ok := event.Guild()
+	if !ok {
+		return reply("This button can only be used in a guild.")
+	}
+
+	if !event.Member().Permissions.Has(discord.PermissionManageGuild) {
+		return reply("You don't have permission to use this button.")
+	}
+
+	if err := sendVerifyButton(guild.ID.String()); err != nil {
+		slog.Error("couldn't send verify button", slog.String("err", err.Error()), slog.String("guild", guild.ID.String()))
+		return reply("Couldn't send it: " + err.Error())
+	}
+
+	return reply("Verify button sent!")
+}
+
 // TODO: holy fuck this is an ugly function. i'll fix later.
 func handleGuildSettingsSelect(data discord.SelectMenuInteractionData, event *handler.ComponentEvent) error {
 	event.DeferUpdateMessage()
@@ -140,7 +166,10 @@ func handleGuildSettingsSelect(data discord.SelectMenuInteractionData, event *ha
 			} else {
 				values["verify_enabled"] = false
 			}
-			db.Update(db.GetDB(), "guilds", values)
+			if err := db.Update(db.GetDB(), "guilds", values, map[string]string{"id": guild.ID.String()}); err != nil {
+				slog.Error("couldn't update guild settings", slog.String("err", err.Error()))
+				return err
+			}
 			slog.Info("guild's verify system was toggled", slog.String("guild", guild.ID.String()), slog.String("user", event.User().ID.String()), slog.Bool("value", values["verify_enabled"]))
 			SendLog(Important, &guild.ID, "Verify System Toggled", event.User().Mention()+" changed the guild's verify system to "+strconv.FormatBool(values["verify_enabled"]))
 			sendGuildSettingsMessage(event.Client().Rest, event.ApplicationID(), event.Token(), &guild.Guild, &event.Member().User)
@@ -160,7 +189,10 @@ func handleGuildSettingsSelect(data discord.SelectMenuInteractionData, event *ha
 		case "VerifyRole":
 			values := make(map[string]string)
 			values["verify_role_id"] = selectedRole.String()
-			db.Update(db.GetDB(), "guilds", values)
+			if err := db.Update(db.GetDB(), "guilds", values, map[string]string{"id": guild.ID.String()}); err != nil {
+				slog.Error("couldn't update guild settings", slog.String("err", err.Error()))
+				return err
+			}
 			slog.Info("guild's verify role was changed", slog.String("guild", guild.ID.String()), slog.String("user", event.User().ID.String()), slog.String("value", values["verify_role_id"]))
 			SendLog(Important, &guild.ID, "Verify Role Changed", event.User().Mention()+" changed the guild's verify role to <@&"+selectedRole.String()+">")
 		}
@@ -170,13 +202,19 @@ func handleGuildSettingsSelect(data discord.SelectMenuInteractionData, event *ha
 		case "LogChannel":
 			values := make(map[string]string)
 			values["log_channel"] = selectedChannel.String()
-			db.Update(db.GetDB(), "guilds", values)
+			if err := db.Update(db.GetDB(), "guilds", values, map[string]string{"id": guild.ID.String()}); err != nil {
+				slog.Error("couldn't update guild settings", slog.String("err", err.Error()))
+				return err
+			}
 			slog.Info("guild's log channel was changed", slog.String("guild", guild.ID.String()), slog.String("user", event.User().ID.String()), slog.String("value", values["log_channel"]))
 			SendLog(Important, &guild.ID, "Log Channel Changed", event.User().Mention()+" changed the guild's log channel to <#"+selectedChannel.String()+">")
 		case "VerifyChannel":
 			values := make(map[string]string)
 			values["channel_id"] = selectedChannel.String()
-			db.Update(db.GetDB(), "guilds", values)
+			if err := db.Update(db.GetDB(), "guilds", values, map[string]string{"id": guild.ID.String()}); err != nil {
+				slog.Error("couldn't update guild settings", slog.String("err", err.Error()))
+				return err
+			}
 			slog.Info("guild's verify channel was changed", slog.String("guild", guild.ID.String()), slog.String("user", event.User().ID.String()), slog.String("value", values["channel_id"]))
 			SendLog(Important, &guild.ID, "Verify Channel Changed", event.User().Mention()+" changed the guild's verify channel to <#"+selectedChannel.String()+">")
 		}
@@ -410,9 +448,15 @@ func sendGuildSettingsMessage(rest rest.Rest, appID snowflake.ID, token string, 
 
 	// if the action row is empty, add the default settings select
 	if len(components) == 0 {
-		//CreateNewRestrictedButton()
+		// a select menu fills a whole row
 		messageUpdate = messageUpdate.AddActionRow(settings.Select)
-		//messageUpdate = messageUpdate.AddActionRow()
+
+		// only offer the button when verification is fully set up
+		if settings.VerifySystem != nil && *settings.VerifySystem &&
+			settings.VerifyRole != nil && settings.VerifyChannel != nil {
+			button := CreateNewRestrictedButton(60, []string{author.ID.String()}, "Send Verify Button", discord.ButtonStylePrimary, handleGuildSettingsButton)
+			messageUpdate = messageUpdate.AddActionRow(button)
+		}
 	}
 
 	_, err = rest.UpdateInteractionResponse(
